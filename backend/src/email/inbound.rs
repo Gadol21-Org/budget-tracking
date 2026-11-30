@@ -1,7 +1,7 @@
 //! A forwarded email, reduced to what the parser needs.
 
 use anyhow::{anyhow, Result};
-use mail_parser::{MessageParser, MimeHeaders};
+use mail_parser::MessageParser;
 use std::hash::{Hash, Hasher};
 
 /// Biggest piece of a body passed on to the AI (and kept while it waits for a retry).
@@ -85,8 +85,11 @@ pub fn parse_raw(raw: &[u8]) -> Result<Mail> {
         });
         let name = part.attachment_name().unwrap_or_default();
         if kind == "application/pdf" || name.to_lowercase().ends_with(".pdf") {
-            if pdfs.len() < MAX_PDFS && !part.contents().is_empty() {
-                pdfs.push(part.contents().to_vec());
+            let bytes = (pdfs.len() < MAX_PDFS)
+                .then(|| part.decoded())
+                .filter(|b| !b.is_empty());
+            if let Some(bytes) = bytes {
+                pdfs.push(bytes.into_owned());
             } else {
                 unread.push(if name.is_empty() {
                     kind

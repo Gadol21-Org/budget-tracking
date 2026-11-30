@@ -182,9 +182,9 @@ fn encrypt_with(
     salt: [u8; 16],
 ) -> Result<Vec<u8>> {
     use aes_gcm::aead::{Aead, KeyInit};
-    use p256::elliptic_curve::sec1::ToEncodedPoint;
+    use p256::elliptic_curve::sec1::ToSec1Point;
     let ua = p256::PublicKey::from_sec1_bytes(ua_public).map_err(|_| anyhow!("bad push key"))?;
-    let as_public = as_secret.public_key().to_encoded_point(false);
+    let as_public = as_secret.public_key().to_sec1_point(false);
     let shared = p256::ecdh::diffie_hellman(as_secret.to_nonzero_scalar(), ua.as_affine());
     // The key shared with this browser, mixed with its auth secret.
     let mut key_info = b"WebPush: info\0".to_vec();
@@ -216,15 +216,13 @@ fn encrypt_with(
 }
 
 fn encrypt(plain: &[u8], keys: &Keys) -> Result<Vec<u8>> {
-    use rand_core::{OsRng, RngCore};
-    let mut salt = [0u8; 16];
-    OsRng.fill_bytes(&mut salt);
+    use p256::elliptic_curve::Generate;
     encrypt_with(
         plain,
         &b64(&keys.p256dh)?,
         &b64(&keys.auth)?,
-        &p256::SecretKey::random(&mut OsRng),
-        salt,
+        &p256::SecretKey::generate(),
+        Generate::generate(),
     )
 }
 
@@ -341,19 +339,20 @@ mod tests {
     }
 
     fn keys_for(secret: &p256::SecretKey) -> Keys {
-        use p256::elliptic_curve::sec1::ToEncodedPoint;
+        use p256::elliptic_curve::sec1::ToSec1Point;
         let e = base64::engine::general_purpose::URL_SAFE_NO_PAD;
         Keys {
-            p256dh: e.encode(secret.public_key().to_encoded_point(false).as_bytes()),
+            p256dh: e.encode(secret.public_key().to_sec1_point(false).as_bytes()),
             auth: e.encode([7u8; 16]),
         }
     }
 
     #[tokio::test]
     async fn devices_are_remembered_once_and_bad_endpoints_refused() {
+        use p256::elliptic_curve::Generate;
         let db = crate::testdb::fresh().await;
         let ep = "https://fcm.googleapis.com/fcm/send/abc";
-        let keys = keys_for(&p256::SecretKey::random(&mut rand_core::OsRng));
+        let keys = keys_for(&p256::SecretKey::generate());
         assert!(!is_registered(&db, ep).await.unwrap());
         subscribe(&db, ep, Some(keys.clone())).await.unwrap();
         subscribe(&db, ep, Some(keys)).await.unwrap();
@@ -371,6 +370,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_device_stored_before_payloads_has_to_subscribe_again() {
+        use p256::elliptic_curve::Generate;
         let db = crate::testdb::fresh().await;
         let ep = "https://fcm.googleapis.com/fcm/send/old";
         // The old format: bare endpoint URLs.
@@ -378,7 +378,7 @@ mod tests {
             .await
             .unwrap();
         assert!(!is_registered(&db, ep).await.unwrap());
-        let keys = keys_for(&p256::SecretKey::random(&mut rand_core::OsRng));
+        let keys = keys_for(&p256::SecretKey::generate());
         subscribe(&db, ep, Some(keys)).await.unwrap();
         assert!(is_registered(&db, ep).await.unwrap());
         assert_eq!(devices(&db).await.unwrap().len(), 1);
