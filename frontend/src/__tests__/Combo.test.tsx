@@ -97,4 +97,48 @@ describe("Combo", () => {
     rerender(<Host disabled />);
     expect(screen.getByPlaceholderText("חיפוש…").getAttribute("aria-expanded")).toBe("false");
   });
+
+  it("grows the list to fill available room after the dialog scrolls the field up", () => {
+    const origInnerHeight = window.innerHeight;
+    const origVV = window.visualViewport;
+    const vv = new EventTarget() as VisualViewport & { height: number; offsetTop: number };
+    Object.defineProperties(vv, {
+      height: { value: 874, writable: true, configurable: true },
+      offsetTop: { value: 0, writable: true, configurable: true },
+    });
+    Object.defineProperty(window, "innerHeight", { value: 874, configurable: true });
+    Object.defineProperty(window, "visualViewport", { value: vv, configurable: true });
+    try {
+      const { container } = render(
+        <dialog open>
+          <Host />
+        </dialog>,
+      );
+      const dlg = container.querySelector("dialog")!;
+      const input = screen.getByPlaceholderText("חיפוש…") as HTMLInputElement;
+      let inputBottom = 287;
+      input.getBoundingClientRect = () => ({ bottom: inputBottom, top: inputBottom - 50, left: 0, right: 300, width: 300, height: 50, x: 0, y: inputBottom - 50, toJSON: () => ({}) });
+
+      fireEvent.focus(input);
+      const list = screen.getByRole("listbox");
+
+      // Keyboard slides in before the dialog has scrolled the input to the top.
+      vv.height = 490;
+      vv.dispatchEvent(new Event("resize"));
+      expect(list.style.maxHeight).toBe("187px");
+
+      // revealField scrolls the dialog so the input moves near the top of the screen.
+      inputBottom = 112;
+      dlg.dispatchEvent(new Event("scroll"));
+      expect(list.style.maxHeight).toBe("362px");
+
+      // Visual viewport pans down without firing resize.
+      vv.offsetTop = 20;
+      vv.dispatchEvent(new Event("scroll"));
+      expect(list.style.maxHeight).toBe("382px");
+    } finally {
+      Object.defineProperty(window, "innerHeight", { value: origInnerHeight, configurable: true });
+      Object.defineProperty(window, "visualViewport", { value: origVV, configurable: true });
+    }
+  });
 });

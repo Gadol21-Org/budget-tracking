@@ -79,10 +79,27 @@ export function Combo({ items, value, onChange, placeholder, disabled = false, c
       const room = bottom - input.getBoundingClientRect().bottom - 16;
       list.style.maxHeight = `${Math.round(Math.min(Math.max(room, 160), 560))}px`;
     };
+    const dlg = inputRef.current?.closest("dialog");
+    const scroller: EventTarget = dlg ?? window;
+    const vv = window.visualViewport;
     fit();
-    window.visualViewport?.addEventListener("resize", fit);
-    // The list shows at once; if the keyboard then slides in, `fit` resizes it (with a short transition).
-    return () => window.visualViewport?.removeEventListener("resize", fit);
+    // The list shows at once; re-measure when the keyboard resizes or pans the viewport, or when the dialog scrolls/resizes the field into view.
+    vv?.addEventListener("resize", fit);
+    vv?.addEventListener("scroll", fit);
+    scroller.addEventListener("scroll", fit, { passive: true });
+    window.addEventListener("resize", fit);
+    let ro: ResizeObserver | undefined;
+    if (dlg && typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(fit);
+      ro.observe(dlg);
+    }
+    return () => {
+      vv?.removeEventListener("resize", fit);
+      vv?.removeEventListener("scroll", fit);
+      scroller.removeEventListener("scroll", fit);
+      window.removeEventListener("resize", fit);
+      ro?.disconnect();
+    };
   }, [open]);
 
   return (
