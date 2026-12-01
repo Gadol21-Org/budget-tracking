@@ -70,18 +70,25 @@ export function Combo({ items, value, onChange, placeholder, disabled = false, c
   // Make the list as tall as the room under the field allows (above the keyboard when it is up), within sensible bounds.
   useLayoutEffect(() => {
     if (!open) return;
+    const dlg = inputRef.current?.closest("dialog");
+    const scroller: EventTarget = dlg ?? window;
+    const vv = window.visualViewport;
+    const isIOS = () => typeof navigator !== "undefined" && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
     const fit = () => {
       const list = listRef.current;
       const input = inputRef.current;
       if (!list || !input) return;
-      const vv = window.visualViewport;
-      const bottom = Math.min(vv ? vv.offsetTop + vv.height : innerHeight, innerHeight);
-      const room = bottom - input.getBoundingClientRect().bottom - 16;
+      const curVV = window.visualViewport;
+      const dlgRect = dlg?.getBoundingClientRect();
+      let bottom = Math.min(curVV ? curVV.offsetTop + curVV.height : innerHeight, innerHeight);
+      if (dlgRect && dlgRect.height > 0) bottom = Math.min(bottom, dlgRect.bottom);
+      // On iOS (notably standalone PWAs with viewport-fit=cover), visualViewport.height can extend ~34px behind
+      // the keyboard's accessory bar; reserve extra room so the last option is not clipped behind it.
+      const keyboardUp = !!curVV && curVV.height < innerHeight - 100;
+      const margin = isIOS() && keyboardUp ? 52 : 16;
+      const room = bottom - input.getBoundingClientRect().bottom - margin;
       list.style.maxHeight = `${Math.round(Math.min(Math.max(room, 160), 560))}px`;
     };
-    const dlg = inputRef.current?.closest("dialog");
-    const scroller: EventTarget = dlg ?? window;
-    const vv = window.visualViewport;
     fit();
     // The list shows at once; re-measure when the keyboard resizes or pans the viewport, or when the dialog scrolls/resizes the field into view.
     vv?.addEventListener("resize", fit);

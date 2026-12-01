@@ -141,4 +141,53 @@ describe("Combo", () => {
       Object.defineProperty(window, "visualViewport", { value: origVV, configurable: true });
     }
   });
+
+  it("reserves extra clearance above the iOS keyboard bar and stays within the dialog bottom", () => {
+    const origInnerHeight = window.innerHeight;
+    const origVV = window.visualViewport;
+    const origUA = navigator.userAgent;
+    const vv = new EventTarget() as VisualViewport & { height: number; offsetTop: number };
+    Object.defineProperties(vv, {
+      height: { value: 451, writable: true, configurable: true },
+      offsetTop: { value: 0, writable: true, configurable: true },
+    });
+    Object.defineProperty(window, "innerHeight", { value: 812, configurable: true });
+    Object.defineProperty(window, "visualViewport", { value: vv, configurable: true });
+    Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)", configurable: true });
+    try {
+      const { container } = render(
+        <dialog open>
+          <Host />
+        </dialog>,
+      );
+      const dlg = container.querySelector("dialog")!;
+      let dlgBottom = 451;
+      dlg.getBoundingClientRect = () => ({ bottom: dlgBottom, top: 0, left: 0, right: 402, width: 402, height: dlgBottom, x: 0, y: 0, toJSON: () => ({}) });
+      const input = screen.getByPlaceholderText("חיפוש…") as HTMLInputElement;
+      input.getBoundingClientRect = () => ({ bottom: 50, top: 0, left: 0, right: 360, width: 360, height: 50, x: 0, y: 0, toJSON: () => ({}) });
+
+      fireEvent.focus(input);
+      const list = screen.getByRole("listbox");
+
+      // With the iOS keyboard up, reserve 52px below the list instead of 16px so the accessory bar cannot clip the last row.
+      expect(list.style.maxHeight).toBe("349px");
+
+      // If the dialog's own bottom is higher than visualViewport (e.g. stale offsetTop), clamp to the dialog.
+      vv.offsetTop = 30;
+      dlgBottom = 420;
+      vv.dispatchEvent(new Event("scroll"));
+      expect(list.style.maxHeight).toBe("318px");
+
+      // Once the keyboard closes, restore the normal 16px margin.
+      vv.offsetTop = 0;
+      vv.height = 812;
+      dlgBottom = 812;
+      vv.dispatchEvent(new Event("resize"));
+      expect(list.style.maxHeight).toBe("560px");
+    } finally {
+      Object.defineProperty(window, "innerHeight", { value: origInnerHeight, configurable: true });
+      Object.defineProperty(window, "visualViewport", { value: origVV, configurable: true });
+      Object.defineProperty(navigator, "userAgent", { value: origUA, configurable: true });
+    }
+  });
 });
