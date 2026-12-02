@@ -231,6 +231,31 @@ export class ServerUnavailableError extends TypeError {
   }
 }
 
+/** The auth proxy in front of the app (e.g. Cloudflare Access) rejected the request because the session expired.
+ * Extends TypeError so offline queuing keeps unsent transactions safe until the user signs in again. */
+export class AuthRequiredError extends TypeError {
+  constructor() {
+    super("Authentication required");
+  }
+}
+
+/** A 3xx redirect (opaque under `redirect: "manual"`) or 401 on an API call comes from an auth proxy, never this app. */
+export function isAuthFailure(res: Response): boolean {
+  return res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400) || res.status === 401;
+}
+
+/** Build a navigation URL that bypasses the service worker cache so an auth proxy (e.g. Cloudflare Access) can redirect to sign in. */
+export function reauthUrl(href: string): string {
+  const url = new URL(href);
+  url.searchParams.set("reauth", "1");
+  return url.href;
+}
+
+/** Navigate through the network (bypassing the service worker) so the auth proxy can refresh the session. */
+export function reauthenticate(): void {
+  location.assign(reauthUrl(location.href));
+}
+
 /** 502/503/504 and Cloudflare's 52x come from the proxy, never from this app; an HTML page in place of JSON
  * is a proxy or login page. A plain 500 is a real app error and is shown as such. */
 export function isGatewayFailure(res: Response): boolean {
@@ -239,7 +264,8 @@ export function isGatewayFailure(res: Response): boolean {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, { cache: "no-store", headers: { "Content-Type": "application/json" }, ...init });
+  const res = await fetch(path, { cache: "no-store", redirect: "manual", headers: { "Content-Type": "application/json" }, ...init });
+  if (isAuthFailure(res)) throw new AuthRequiredError();
   if (isGatewayFailure(res)) throw new ServerUnavailableError(res.status);
   if (!res.ok) throw new Error(await res.text());
   return res.status === 204 ? (undefined as T) : res.json();

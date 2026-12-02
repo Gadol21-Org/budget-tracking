@@ -1,7 +1,7 @@
 import { dequeue, isNetworkError, loadSnapshot, queuedList, requestPersistence, saveSnapshot, type Queued, type Snapshot } from "./offline";
 import { toProductsData } from "./business";
 import { loadEnabledCurrencies } from "./currencies";
-import { api, type Fx, type LogEntry, type Transaction } from "./api";
+import { api, AuthRequiredError, type Fx, type LogEntry, type Transaction } from "./api";
 import { state } from "./state";
 import { LOG_PAGE } from "./views/log";
 import { addMonths, bounds, windowStart } from "./period";
@@ -55,17 +55,19 @@ export async function load() {
   try {
     data = await fetchAll(from);
     state.offline = false;
+    state.authRequired = false;
     historyFailed = false;
     // The offline copy is only the window, replaced whole each time, so it can never drift from the server.
     void saveSnapshot({ ...data, txs: data.txs.filter((t) => t.date >= winFrom), from: winFrom, savedAt: Date.now() });
     requestPersistence();
   } catch (e) {
-    // Offline: show what was last seen (if anything) instead of an error.
+    // Offline or expired auth session: show what was last seen (if anything) instead of an error.
     const snap = isNetworkError(e) ? await loadSnapshot() : undefined;
     if (!snap) throw e;
     data = snap;
     loadedFrom = snap.from ?? "";
-    state.offline = true;
+    state.authRequired = e instanceof AuthRequiredError;
+    state.offline = !state.authRequired;
   }
   state.loadedFrom = loadedFrom;
   await loadEmail();
@@ -75,7 +77,7 @@ export async function load() {
 
 /** Email status (and the open inbox) after a load. Optional: a failure leaves it out. */
 export async function loadEmail() {
-  if (state.offline) return;
+  if (state.offline || state.authRequired) return;
   try {
     state.email = await api.emailStatus();
     state.emailTx = new Set(await api.emailTransactions());
@@ -189,7 +191,11 @@ export async function loadHistory(from: string): Promise<void> {
       // Everything stored we hold is dated after `from`, so the fetched list replaces it.
       state.txs = [...older, ...state.txs.filter((t) => t.id <= 0 || t.upcoming)];
       state.loadedFrom = from;
-    } catch {
+    } catch (e) {
+      if (e instanceof AuthRequiredError) {
+        state.authRequired = true;
+        state.offline = false;
+      }
       historyFailed = true; // offline or server down: show what we have, no retry loop
     } finally {
       state.loadingOlder = false;
