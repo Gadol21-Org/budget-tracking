@@ -311,6 +311,9 @@ form.add label[hidden] { display: none; }
 .hmcell.future { background: transparent; border: 1px dashed var(--line); }
 
 .banner { background: var(--surface); border: 1px solid var(--line); border-inline-start: 4px solid var(--expense); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 12px; color: var(--muted); font-size: 14px; }
+.banner.auth { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-inline-start-color: var(--brand); }
+.banner-action { background: var(--brand); color: var(--brand-contrast); border: 0; border-radius: 999px; padding: 8px 16px; font: inherit; font-weight: 600; white-space: nowrap; flex-shrink: 0; cursor: pointer; }
+.empty .banner-action { margin-top: 12px; }
 
 /* "New version available": a bar above the nav that asks for a relaunch; never reloads by itself. */
 .update-banner {

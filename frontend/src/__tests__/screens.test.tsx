@@ -91,6 +91,19 @@ describe("the app shell", () => {
     app.render();
     expect(screen.queryByText(/אין חיבור או שהשרת אינו זמין/)).toBeNull();
   });
+
+  it("shows the sign-in banner with a reauth button when the auth session expired", () => {
+    state.view = "settings";
+    state.offline = false;
+    state.authRequired = true;
+    app.render();
+    expect(screen.getByText(/פג תוקף ההתחברות/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "התחברות מחדש" })).toBeTruthy();
+    expect(screen.queryByText(/אין חיבור או שהשרת אינו זמין/)).toBeNull();
+    state.authRequired = false;
+    app.render();
+    expect(screen.queryByText(/פג תוקף ההתחברות/)).toBeNull();
+  });
 });
 
 describe("the email inbox", () => {
