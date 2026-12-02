@@ -3,7 +3,7 @@ import { monthOf, type Period } from "./period";
 import { emptyProducts, type ProductsData, type BusinessView } from "./business";
 import { type SumitOverview, type AiCost, type Category, type EmailRule, type EmailStatus, type EmailSuggestion, type Fx, type LogEntry, type LogUser, type RecurringSegment, type Transaction } from "./api";
 
-export type View = "month" | "list" | "insights" | "settings" | "log" | "categories" | "actions" | "businessOverview" | "products" | "currencies" | "people" | "dataTransfer" | "sumit" | "emailInbox" | "aiCost";
+export type View = "month" | "list" | "insights" | "settings" | "log" | "categories" | "subscriptions" | "actions" | "businessOverview" | "products" | "currencies" | "people" | "dataTransfer" | "sumit" | "emailInbox" | "aiCost";
 
 export const root = document.getElementById("app")!;
 
@@ -22,6 +22,8 @@ export const state = {
   kind: "expense" as "expense" | "income",
   /** Which side of the category manager in settings is shown (true = income). */
   catKind: false,
+  /** Which side of the subscription hub in settings is shown. */
+  subKind: "expense" as "expense" | "income",
   /** Set when a summary row was opened: the list shows only that category (and its sub-categories). */
   filter: undefined as { id: number | null } | undefined,
   /** The insights tab: open dashboard, drill-down position and what the period is compared with. */

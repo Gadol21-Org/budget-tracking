@@ -67,7 +67,9 @@ export interface RuleInput {
   categoryId: number;
   /** The date field (YYYY-MM-DD). */
   date: string;
-  /** "forever" or "months", and the typed number of months. */
+  /** "monthly" or "annual". */
+  frequency?: "monthly" | "annual";
+  /** "forever" or "months" (finite count of cycles: months for monthly, years for annual). */
   duration: string;
   months: number;
   /** The month of the occurrence being edited, when the line is one of a series. */
@@ -76,16 +78,21 @@ export interface RuleInput {
   segmentDay: number | undefined;
 }
 
-/** The repeating rule to save from a dialog that has "repeat monthly" on. */
+/** The repeating rule to save from a dialog that has repeating on. */
 export function buildRecurringRule(i: RuleInput): NewRecurring {
   const { body } = i;
-  if (i.duration === "months" && !(Number.isInteger(i.months) && i.months >= 1)) throw new Error("מספר החודשים אינו תקין");
+  const frequency = i.frequency ?? "monthly";
+  const step = frequency === "annual" ? 12 : 1;
+  if (i.duration === "months" && !(Number.isInteger(i.months) && i.months >= 1)) {
+    throw new Error(frequency === "annual" ? "מספר השנים אינו תקין" : "מספר החודשים אינו תקין");
+  }
   // A series change starts from the occurrence's own month, whatever date was typed.
   const start = i.seriesMonth !== undefined ? i.seriesMonth : i.date.slice(0, 7);
   return {
     start_month: start,
-    end_month: i.duration === "months" ? addMonths(start, i.months - 1) : null,
+    end_month: i.duration === "months" ? addMonths(start, (i.months - 1) * step) : null,
     day: i.seriesMonth !== undefined && i.date.slice(0, 7) !== i.seriesMonth ? (i.segmentDay ?? 1) : Number(i.date.slice(8)),
+    frequency,
     // A foreign rule keeps its original amount; the server estimates the shekels and prices each month at its day's rate.
     amount_agorot: body.amount_agorot ?? ((body.orig_minor ?? 0) < 0 ? -1 : 1),
     currency: body.currency ?? null,

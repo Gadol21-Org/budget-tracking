@@ -82,6 +82,17 @@ describe("buildRecurringRule", () => {
     const fx = { ...body, amount_agorot: undefined, currency: "USD" as const, orig_minor: -2500 };
     expect(buildRecurringRule({ ...input, body: fx })).toMatchObject({ amount_agorot: -1, currency: "USD", orig_minor: -2500 });
   });
+
+  it("supports annual frequency and computes end_month in years", () => {
+    expect(buildRecurringRule({ ...input, frequency: "annual" })).toMatchObject({
+      start_month: "2026-10",
+      end_month: null,
+      day: 15,
+      frequency: "annual",
+    });
+    expect(buildRecurringRule({ ...input, frequency: "annual", duration: "months", months: 3 }).end_month).toBe("2028-10");
+    expect(() => buildRecurringRule({ ...input, frequency: "annual", duration: "months", months: 0 })).toThrow("מספר השנים אינו תקין");
+  });
 });
 
 describe("startAmountText", () => {

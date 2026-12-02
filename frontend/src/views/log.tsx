@@ -41,6 +41,7 @@ export const LOG_FIELDS: Record<string, string> = {
   start_month: "מחודש",
   end_month: "עד חודש",
   day: "יום בחודש",
+  frequency: "תדירות",
   name: "שם",
   parent: "תחת",
   linked_to: "בפעמונים",
@@ -71,6 +72,7 @@ export function logValue(key: string, v: unknown): string {
   if (key === "date") return fmtDate(String(v));
   if (key === "cost_micro_usd") return formatUsd(v as number);
   if (key === "result") return aiResultText(String(v));
+  if (key === "frequency") return v === "annual" ? "שנתי" : "חודשי";
   if (key.endsWith("_month")) return monthLabel(v as string);
   if (key === "is_income") return v ? "הכנסה" : "הוצאה";
   if (Array.isArray(v)) return v.join(", ");

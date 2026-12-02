@@ -6,7 +6,7 @@ import { startAnalytics } from "./analytics";
 import { el } from "./ui";
 import { showStatus } from "./render";
 import { load, showCached } from "./sync";
-import { screenState } from "./nav";
+import { go, screenState } from "./nav";
 import { openTransactionDialog } from "./dialogs/transaction";
 import { openEmailInbox } from "./views/emailInbox";
 
@@ -30,6 +30,8 @@ if ("serviceWorker" in navigator) {
     if (e.data?.type === "shell-updated") void checkForUpdate();
     // A tap on an email notification while the app is open.
     if (e.data?.type === "open-email-inbox") void openEmailInbox().catch(() => {});
+    // A tap on an annual renewal reminder while the app is open.
+    if (e.data?.type === "open-subscriptions") go("subscriptions");
   });
   setTimeout(() => void checkForUpdate(), 3000);
 }
@@ -52,12 +54,17 @@ async function checkForUpdate() {
   }
 }
 
-/** App-icon shortcuts (see manifest.webmanifest) start the app at /?action=add-expense or /?action=add-income; a tap on an email notification at /?action=email-inbox. */
+/** App-icon shortcuts (see manifest.webmanifest) start the app at /?action=add-expense or /?action=add-income; push taps at /?action=email-inbox or /?action=subscriptions. */
 function openShortcutAction() {
   const action = new URLSearchParams(location.search).get("action");
   if (action === "email-inbox") {
     history.replaceState(screenState({ n: 0 }), "", location.pathname);
     return openEmailInbox().catch(() => {});
+  }
+  if (action === "subscriptions") {
+    history.replaceState(screenState({ n: 0 }), "", location.pathname);
+    go("subscriptions");
+    return;
   }
   if (action !== "add-expense" && action !== "add-income") return;
   history.replaceState(screenState({ n: 0 }), "", location.pathname);

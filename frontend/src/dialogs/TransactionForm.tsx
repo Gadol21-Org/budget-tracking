@@ -59,9 +59,10 @@ const IOS_KEYPAD = typeof navigator !== "undefined" && (/iPhone|iPad|iPod/.test(
  * Add or edit a transaction. An `existing` generated occurrence of a repeating transaction edits
  * the series from that occurrence's month on; earlier months are left as they were.
  */
-export function TransactionForm({ existing, startAsIncome, prefill, close }: { existing?: Transaction; startAsIncome: boolean; prefill?: Prefill; close: () => void }) {
+export function TransactionForm({ existing, startAsIncome, prefill, startRepeating = false, close }: { existing?: Transaction; startAsIncome: boolean; prefill?: Prefill; startRepeating?: boolean; close: () => void }) {
   const seriesId = existing?.upcoming ? existing.recurring_series_id! : undefined;
   const segment = state.recurring.find((s) => s.id === existing?.recurring_segment_id);
+  const startFreq = segment?.frequency ?? "monthly";
   /** The month of the occurrence being edited; the date field may move the charge out of it. */
   const month = existing?.date.slice(0, 7) ?? "";
   // The shekel is the default currency, always; a line already entered in USD or JPY opens in that one.
@@ -94,10 +95,17 @@ export function TransactionForm({ existing, startAsIncome, prefill, close }: { e
     const own = seed != null ? catById(seed) : undefined;
     return reconcile(startIncome, own ? { top: String(own.parent_id ?? own.id), sub: own.parent_id != null ? String(own.id) : "" } : { top: "", sub: "" });
   });
-  // Repeating monthly: for a new transaction it is opt-in; for an occurrence it is always on.
-  const [repeat, setRepeat] = useState(seriesId !== undefined);
+  // Repeating (monthly or annual): for a new transaction it is opt-in (or pre-checked from the Subscription Hub); for an occurrence it is always on.
+  const [repeat, setRepeat] = useState(seriesId !== undefined || startRepeating);
+  const [frequency, setFrequency] = useState<"monthly" | "annual">(startFreq);
   const [duration, setDuration] = useState(segment?.end_month ? "months" : "forever");
-  const [months, setMonths] = useState(segment?.end_month ? String(monthsBetween(existing!.date.slice(0, 7), segment.end_month) + 1) : "12");
+  const [months, setMonths] = useState(
+    segment?.end_month
+      ? String(Math.floor(monthsBetween(existing!.date.slice(0, 7), segment.end_month) / (startFreq === "annual" ? 12 : 1)) + 1)
+      : startFreq === "annual"
+        ? "2"
+        : "12",
+  );
   /** undefined = nothing chosen yet (only while a choice is required). */
   const [productValue, setProductValue] = useState<number | null | undefined>(() => {
     if (ownTag != null || existing || prefill?.category_id == null) return ownTag;
@@ -212,7 +220,7 @@ export function TransactionForm({ existing, startAsIncome, prefill, close }: { e
         : manual
           ? "סכום החיוב הוזן ידנית · השער יחושב ממנו"
           : repeat
-            ? `כל חודש יחושב לפי השער של יום החיוב · ${rateText}`
+            ? `${frequency === "annual" ? "כל שנה יחושב" : "כל חודש יחושב"} לפי השער של יום החיוב · ${rateText}`
             : rateText;
   /** A saved foreign line whose currency, amount and day are as they were keeps its saved rate. */
   const fxUnchanged = () => !!startFx && currency === startFx.currency && origMinor() === Math.abs(startFx.orig_minor) && date === existing!.date;
@@ -249,23 +257,23 @@ export function TransactionForm({ existing, startAsIncome, prefill, close }: { e
       setErr(e instanceof Error ? e.message : String(e));
     }
   };
-  // Only this month: becomes a transaction with these values; later months are unchanged.
+  // Only this occurrence: becomes a transaction with these values; later cycles are unchanged.
   const updateOnce = attempt(async () => {
     await api.settleRecurringMonth(seriesId!, month, buildBody());
     showPeriodFor(date);
     close();
     await load();
   });
-  // Stop the series: this month and later disappear, earlier months stay.
+  // Stop the series: this occurrence and later disappear, earlier ones stay.
   const stopFromHere = attempt(async () => {
-    if (!confirm("לבטל את ההוצאה החוזרת מחודש זה והלאה? חודשים קודמים לא ישתנו.")) return;
+    if (!confirm("לבטל את החיוב החוזר מכאן והלאה? חיובים קודמים לא ישתנו.")) return;
     await api.cancelRecurring(seriesId!, month);
     close();
     await load();
   });
-  // Skip only this month; the series carries on around it.
+  // Skip only this occurrence; the series carries on around it.
   const skipOnce = attempt(async () => {
-    if (!confirm("לדלג על החיוב של חודש זה בלבד?")) return;
+    if (!confirm(frequency === "annual" ? "לדלג על החיוב השנתי הזה בלבד?" : "לדלג על החיוב של חודש זה בלבד?")) return;
     await api.skipRecurringMonth(seriesId!, month);
     close();
     await load();
@@ -276,7 +284,7 @@ export function TransactionForm({ existing, startAsIncome, prefill, close }: { e
       const catId = categoryId();
       setBusy(true);
       if (repeat) {
-        const rule = buildRecurringRule({ body, categoryId: catId, date, duration, months: Number(months), seriesMonth: seriesId !== undefined ? month : undefined, segmentDay: segment?.day });
+        const rule = buildRecurringRule({ body, categoryId: catId, date, frequency, duration, months: Number(months), seriesMonth: seriesId !== undefined ? month : undefined, segmentDay: segment?.day });
         if (seriesId !== undefined) await api.changeRecurring(seriesId, rule);
         else await api.addRecurring(rule);
       } else if (existing) {
@@ -317,6 +325,15 @@ export function TransactionForm({ existing, startAsIncome, prefill, close }: { e
     if (!income) setAmount(amount.trim().replace(/^-+/, ""));
     setChoice(reconcile(income, choice));
   };
+
+  const switchFrequency = (next: "monthly" | "annual") => {
+    if (next === frequency) return;
+    setFrequency(next);
+    if (next === "annual" && months === "12") setMonths("2");
+    else if (next === "monthly" && months === "2") setMonths("12");
+  };
+
+  const singleLabel = frequency === "annual" ? "חיוב זה בלבד" : "חודש זה בלבד";
 
   return (
     <form
@@ -414,7 +431,7 @@ export function TransactionForm({ existing, startAsIncome, prefill, close }: { e
           <label className="repeat-hit">
             <input type="checkbox" checked={repeat} onChange={(e) => changeRepeat(e.target.checked)} />
           </label>
-          <span>חוזר מדי חודש</span>
+          <span>חיוב חוזר</span>
         </div>
       )}
       {prefill?.subject && !existing && !repeat && (
@@ -428,14 +445,24 @@ export function TransactionForm({ existing, startAsIncome, prefill, close }: { e
         </div>
       )}
       <div style={{ display: repeat ? "flex" : "none", flexDirection: "column", gap: 12 }}>
+        <Field label="תדירות">
+          <div className="seg">
+            <button type="button" aria-pressed={frequency === "monthly"} onClick={() => switchFrequency("monthly")}>
+              חודשי
+            </button>
+            <button type="button" aria-pressed={frequency === "annual"} onClick={() => switchFrequency("annual")}>
+              שנתי
+            </button>
+          </div>
+        </Field>
         <Field label="משך">
           <select value={duration} onChange={(e) => setDuration(e.target.value)}>
             <option value="forever">ללא הגבלה</option>
-            <option value="months">למשך מספר חודשים</option>
+            <option value="months">{frequency === "annual" ? "למשך מספר שנים" : "למשך מספר חודשים"}</option>
           </select>
         </Field>
         <div className="field" style={{ display: duration === "months" ? "" : "none" }}>
-          <span>מספר חודשים (כולל החודש הזה)</span>
+          <span>{frequency === "annual" ? "מספר שנים (כולל השנה הזו)" : "מספר חודשים (כולל החודש הזה)"}</span>
           <input type="number" min="1" step="1" inputMode="numeric" value={months} onChange={(e) => setMonths(e.target.value)} />
         </div>
       </div>
@@ -448,7 +475,7 @@ export function TransactionForm({ existing, startAsIncome, prefill, close }: { e
           <MenuButton
             label="ביטול חיוב"
             items={[
-              ["חודש זה בלבד", skipOnce],
+              [singleLabel, skipOnce],
               ["מכאן והלאה", stopFromHere],
             ]}
           />
@@ -457,7 +484,7 @@ export function TransactionForm({ existing, startAsIncome, prefill, close }: { e
             className="btn primary"
             disabled={!ready}
             items={[
-              ["חודש זה בלבד", updateOnce],
+              [singleLabel, updateOnce],
               ["מכאן והלאה", () => formRef.current?.requestSubmit()],
             ]}
           />

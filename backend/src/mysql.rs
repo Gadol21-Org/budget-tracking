@@ -63,6 +63,7 @@ const SCHEMA: [&str; 16] = [
          start_month VARCHAR(7) NOT NULL,        -- YYYY-MM
          end_month VARCHAR(7) NULL,              -- inclusive; NULL = forever
          day INT NOT NULL,
+         frequency VARCHAR(16) NOT NULL DEFAULT 'monthly',
          amount_agorot BIGINT NOT NULL,
          category_id BIGINT NULL,
          payment_method_id BIGINT NULL,
@@ -238,6 +239,12 @@ impl MySqlStorage {
         let _ = sqlx::query("ALTER TABLE recurring ADD COLUMN orig_minor BIGINT NULL")
             .execute(&pool)
             .await;
+        // Rules created before annual frequency existed; fails harmlessly if present.
+        let _ = sqlx::query(
+            "ALTER TABLE recurring ADD COLUMN frequency VARCHAR(16) NOT NULL DEFAULT 'monthly'",
+        )
+        .execute(&pool)
+        .await;
         // Log entries written before changes recorded who made them; fails harmlessly if present.
         let _ = sqlx::query("ALTER TABLE change_log ADD COLUMN user_email VARCHAR(254) NULL")
             .execute(&pool)
@@ -1400,20 +1407,22 @@ impl Storage for MySqlStorage {
 
     async fn list_recurring(&self) -> Result<Vec<RecurringSegment>> {
         let rows = sqlx::query(
-            "SELECT id, series_id, start_month, end_month, day, amount_agorot, category_id,
-                    payment_method_id, note, currency, orig_minor
+            "SELECT id, series_id, start_month, end_month, day, frequency, amount_agorot,
+                    category_id, payment_method_id, note, currency, orig_minor
              FROM recurring ORDER BY series_id, start_month",
         )
         .fetch_all(&self.pool)
         .await?;
         rows.iter()
             .map(|r| {
+                let freq: String = r.try_get("frequency")?;
                 Ok(RecurringSegment {
                     id: r.try_get("id")?,
                     series_id: r.try_get("series_id")?,
                     start_month: r.try_get("start_month")?,
                     end_month: r.try_get("end_month")?,
                     day: r.try_get::<i32, _>("day")? as u32,
+                    frequency: freq.parse()?,
                     amount_agorot: r.try_get("amount_agorot")?,
                     category_id: r.try_get("category_id")?,
                     payment_method_id: r.try_get("payment_method_id")?,
@@ -1428,14 +1437,16 @@ impl Storage for MySqlStorage {
     async fn insert_recurring(&self, series_id: Option<i64>, r: &NewRecurring) -> Result<i64> {
         let mut tx = self.pool.begin().await?;
         let res = sqlx::query(
-            "INSERT INTO recurring (series_id, start_month, end_month, day, amount_agorot,
-                                    category_id, payment_method_id, note, currency, orig_minor)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO recurring (series_id, start_month, end_month, day, frequency,
+                                    amount_agorot, category_id, payment_method_id, note,
+                                    currency, orig_minor)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(series_id.unwrap_or(0))
         .bind(&r.start_month)
         .bind(&r.end_month)
         .bind(r.day)
+        .bind(r.frequency.as_str())
         .bind(r.amount_agorot)
         .bind(r.category_id)
         .bind(r.payment_method_id)
@@ -1457,13 +1468,15 @@ impl Storage for MySqlStorage {
 
     async fn update_recurring(&self, id: i64, r: &NewRecurring) -> Result<()> {
         sqlx::query(
-            "UPDATE recurring SET start_month = ?, end_month = ?, day = ?, amount_agorot = ?,
-               category_id = ?, payment_method_id = ?, note = ?, currency = ?, orig_minor = ?
+            "UPDATE recurring SET start_month = ?, end_month = ?, day = ?, frequency = ?,
+               amount_agorot = ?, category_id = ?, payment_method_id = ?, note = ?,
+               currency = ?, orig_minor = ?
              WHERE id = ?",
         )
         .bind(&r.start_month)
         .bind(&r.end_month)
         .bind(r.day)
+        .bind(r.frequency.as_str())
         .bind(r.amount_agorot)
         .bind(r.category_id)
         .bind(r.payment_method_id)

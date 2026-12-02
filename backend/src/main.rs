@@ -177,6 +177,11 @@ async fn main() -> anyhow::Result<()> {
         tokio::spawn(email.clone().run_background());
     }
 
+    // Web Push reminders 3 days before annual expense charges/renewals.
+    if push::public_key().is_some() {
+        tokio::spawn(recurring::run_renewal_scheduler(db.clone()));
+    }
+
     let app = router_with(db, email);
 
     let addr = std::env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:3000".into());

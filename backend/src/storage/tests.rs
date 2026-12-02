@@ -566,6 +566,7 @@ async fn repeating_rules_count_as_references_and_move_with_the_category() {
         start_month: month.into(),
         end_month: None,
         day: 1,
+        frequency: crate::recurring::Frequency::Monthly,
         amount_agorot: -500,
         category_id: Some(a),
         payment_method_id: None,
