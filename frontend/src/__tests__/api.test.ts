@@ -75,13 +75,25 @@ describe("auth proxy failures", () => {
 });
 
 describe("service worker auth handling", () => {
-  function loadSw(options: { cached?: Response; networkResponse?: Response }) {
+  function loadSw(options: {
+    cached?: Response;
+    cacheEntries?: Record<string, Response>;
+    networkResponse?: Response;
+    fetchImpl?: (input: unknown) => Promise<Response>;
+  }) {
     const listeners = new Map<string, (e: unknown) => void>();
     const posted: unknown[] = [];
-    const puts: unknown[] = [];
+    const puts: [string, Response][] = [];
+    const store = new Map<string, Response>(Object.entries(options.cacheEntries ?? {}));
+    if (options.cached) store.set("/", options.cached);
+    const keyOf = (k: unknown) => (typeof k === "string" ? k : new URL((k as { url: string }).url).pathname);
     const cache = {
-      match: vi.fn(async () => options.cached),
-      put: vi.fn(async (k: unknown, v: unknown) => puts.push([k, v])),
+      match: vi.fn(async (k: unknown) => store.get(keyOf(k))),
+      put: vi.fn(async (k: unknown, v: Response) => {
+        const key = keyOf(k);
+        store.set(key, v);
+        puts.push([key, v]);
+      }),
       add: vi.fn(async () => {}),
       addAll: vi.fn(async () => {}),
     };
@@ -99,9 +111,16 @@ describe("service worker auth handling", () => {
       swSelf,
       { origin: "https://budget.example.com" },
       { open: vi.fn(async () => cache), keys: vi.fn(async () => []), delete: vi.fn(async () => true) },
-      vi.fn(async () => options.networkResponse),
+      vi.fn(options.fetchImpl ?? (async () => options.networkResponse!)),
     );
-    return { fetchListener: listeners.get("fetch")!, posted, puts };
+    return {
+      installListener: listeners.get("install")!,
+      fetchListener: listeners.get("fetch")!,
+      skipWaiting: swSelf.skipWaiting,
+      posted,
+      puts,
+      store,
+    };
   }
 
   it("does not intercept Cloudflare Access /cdn-cgi/ paths or ?reauth navigations", () => {
@@ -130,5 +149,105 @@ describe("service worker auth handling", () => {
     await Promise.all(waited);
     expect(posted).toEqual([{ type: "auth-required" }]);
     expect(puts).toHaveLength(0);
+  });
+
+  it("pre-caches hashed assets referenced by '/' during install and aborts if an asset cannot be cached", async () => {
+    const html = `<html><script type="module" src="/assets/index-abc.js"></script><link rel="stylesheet" href="/assets/index-def.css"></html>`;
+    const okResponses: Record<string, Response> = {
+      "/": new Response(html, { status: 200, headers: { "content-type": "text/html" } }),
+      "/assets/index-abc.js": new Response("console.log(1)", { status: 200, headers: { "content-type": "application/javascript" } }),
+      "/assets/index-def.css": new Response("body{}", { status: 200, headers: { "content-type": "text/css" } }),
+    };
+    const okSw = loadSw({ fetchImpl: async (u) => okResponses[String(u)]! });
+    let installDone: Promise<unknown> | undefined;
+    okSw.installListener({ waitUntil: (p: Promise<unknown>) => (installDone = p) });
+    await installDone;
+    expect(okSw.store.has("/")).toBe(true);
+    expect(okSw.store.has("/assets/index-abc.js")).toBe(true);
+    expect(okSw.store.has("/assets/index-def.css")).toBe(true);
+    expect(okSw.skipWaiting).toHaveBeenCalledTimes(1);
+
+    // If an asset fetch fails (e.g. expired auth session), install rejects and leaves the previous SW active.
+    const failingSw = loadSw({
+      fetchImpl: async (u) => {
+        if (String(u) === "/") return new Response(html, { status: 200, headers: { "content-type": "text/html" } });
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    let failDone: Promise<unknown> | undefined;
+    failingSw.installListener({ waitUntil: (p: Promise<unknown>) => (failDone = p) });
+    await expect(failDone).rejects.toThrow();
+    expect(failingSw.store.has("/")).toBe(false);
+    expect(failingSw.skipWaiting).not.toHaveBeenCalled();
+  });
+
+  it("bypasses an incomplete cached shell so navigation can follow an auth redirect instead of deadlocking", async () => {
+    const shell = new Response(`<html><script src="/assets/index-missing.js"></script></html>`, {
+      status: 200,
+      headers: { "content-type": "text/html" },
+    });
+    const opaqueRedirect = { type: "opaqueredirect", status: 0, ok: false, redirected: false } as Response;
+    const { fetchListener } = loadSw({ cached: shell, networkResponse: opaqueRedirect });
+    const waited: Promise<unknown>[] = [];
+    let responded: Promise<Response> | undefined;
+    fetchListener({
+      request: { url: "https://budget.example.com/", method: "GET", mode: "navigate" },
+      respondWith: (p: Promise<Response>) => {
+        responded = p;
+      },
+      waitUntil: (p: Promise<unknown>) => waited.push(p),
+    });
+    expect(await responded).toBe(opaqueRedirect);
+    await Promise.all(waited);
+  });
+
+  it("does not overwrite '/' during revalidation if caching its hashed assets fails", async () => {
+    const oldShell = new Response(`<html><script src="/assets/index-old.js"></script></html>`, { status: 200 });
+    const oldJs = new Response("old", { status: 200, headers: { "content-type": "application/javascript" } });
+    const newShell = new Response(`<html><script src="/assets/index-new.js"></script></html>`, { status: 200 });
+    const { fetchListener, puts, store } = loadSw({
+      cacheEntries: { "/": oldShell, "/assets/index-old.js": oldJs },
+      fetchImpl: async (input) => {
+        if (typeof input === "string" && input === "/assets/index-new.js") throw new TypeError("Failed to fetch");
+        return newShell;
+      },
+    });
+    const waited: Promise<unknown>[] = [];
+    let responded: Promise<Response> | undefined;
+    fetchListener({
+      request: { url: "https://budget.example.com/", method: "GET", mode: "navigate" },
+      respondWith: (p: Promise<Response>) => {
+        responded = p;
+      },
+      waitUntil: (p: Promise<unknown>) => waited.push(p),
+    });
+    expect(await responded).toBe(oldShell);
+    await Promise.all(waited);
+    expect(puts).toHaveLength(0);
+    expect(store.get("/")).toBe(oldShell);
+  });
+
+  it("never falls back to cached '/' when a hashed asset request fails", async () => {
+    const shell = new Response("<html><div class='titlebar'>מעקב תקציב</div></html>", {
+      status: 200,
+      headers: { "content-type": "text/html" },
+    });
+    const { fetchListener } = loadSw({
+      cached: shell,
+      fetchImpl: async () => {
+        throw new TypeError("CORS redirect failure");
+      },
+    });
+    let responded: Promise<Response> | undefined;
+    fetchListener({
+      request: { url: "https://budget.example.com/assets/index-abc.js", method: "GET", mode: "cors" },
+      respondWith: (p: Promise<Response>) => {
+        responded = p;
+      },
+      waitUntil: vi.fn(),
+    });
+    const res = await responded;
+    expect(res).not.toBe(shell);
+    expect(res?.type).toBe("error");
   });
 });
