@@ -151,8 +151,9 @@ async function refreshSumit() {
   try {
     const o = await api.sumit();
     state.sumitData = o;
-    // Notifications are offered when either source (Sumit receipts, email) is set up.
-    const pushKey = (o.configured ? o.push_public_key : null) ?? (state.email?.configured ? (state.email.push_public_key ?? null) : null);
+    // Notifications are offered when any push source (Sumit receipts, email, or annual subscriptions) is active.
+    const hasAnnual = state.recurring.some((r) => r.frequency === "annual");
+    const pushKey = (o.configured || hasAnnual ? o.push_public_key : null) ?? (state.email?.configured ? (state.email.push_public_key ?? null) : null);
     const next = { held: o.configured ? o.held.length : 0, unread: o.configured ? o.notices.filter((n) => !n.read).length : 0, pushKey, offerPush: pushKey ? await needsPush() : false };
     const cur = state.sumit;
     if (next.held === cur.held && next.unread === cur.unread && next.pushKey === cur.pushKey && next.offerPush === cur.offerPush) return;

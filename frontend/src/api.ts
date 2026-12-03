@@ -15,13 +15,16 @@ export interface Transaction {
   upcoming_fx?: { currency: Currency; orig_minor: number };
 }
 
-/** One rule of a repeating monthly transaction; a series is one or more segments. */
+export type RecurringFrequency = "monthly" | "annual";
+
+/** One rule of a repeating transaction (monthly or annual); a series is one or more segments. */
 export interface RecurringSegment {
   id: number;
   series_id: number;
   start_month: string;
   end_month: string | null;
   day: number;
+  frequency?: RecurringFrequency;
   amount_agorot: number;
   category_id: number | null;
   payment_method_id: number | null;
@@ -37,6 +40,7 @@ export interface Occurrence {
   series_id: number;
   segment_id: number;
   date: string;
+  frequency?: RecurringFrequency;
   amount_agorot: number;
   category_id: number | null;
   payment_method_id: number | null;

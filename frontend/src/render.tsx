@@ -17,6 +17,7 @@ import { emailInboxView } from "./views/emailInbox";
 import { aiCostView } from "./views/aiCost";
 import { categoriesView } from "./views/categories";
 import { dataTransferView, settingsView } from "./views/settings";
+import { subscriptionsView } from "./views/subscriptions";
 import { sumitView } from "./views/sumit";
 import { reauthenticate } from "./api";
 import { ensureHistory, neededFrom } from "./sync";
@@ -53,7 +54,7 @@ const TABS: [View | "business", string][] = [
 ];
 
 const BUSINESS_SCREENS: View[] = ["actions", "businessOverview", "products"];
-const SETTINGS_SCREENS: View[] = ["log", "categories", "currencies", "people", "dataTransfer", "sumit", "emailInbox", "aiCost"];
+const SETTINGS_SCREENS: View[] = ["log", "categories", "subscriptions", "currencies", "people", "dataTransfer", "sumit", "emailInbox", "aiCost"];
 
 function openTab(view: View | "business") {
   if (view === "business") return openBusinessDashboard();
@@ -138,6 +139,7 @@ const screens: Record<View, () => ReactElement> = {
   insights: () => insightsView(insightsCtx()),
   log: logView,
   categories: categoriesView,
+  subscriptions: subscriptionsView,
   settings: settingsView,
   actions: actionsPage,
   businessOverview: businessScreen,
@@ -189,7 +191,7 @@ function App() {
  * category or tab); a data refresh keeps what was typed or picked on it (a search, a half-typed name, a message).
  */
 const screenKey = () =>
-  JSON.stringify([state.view, state.filter?.id, state.period, state.kind, state.catKind, state.productFilter, state.businessView, state.insights.dash, state.insights.cat, state.insights.sub, state.insights.side, state.insights.cmp]);
+  JSON.stringify([state.view, state.filter?.id, state.period, state.kind, state.catKind, state.subKind, state.productFilter, state.businessView, state.insights.dash, state.insights.cat, state.insights.sub, state.insights.side, state.insights.cmp]);
 
 const app = createRoot(root);
 let renderedView: View | undefined;

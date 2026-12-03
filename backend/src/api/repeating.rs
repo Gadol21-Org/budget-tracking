@@ -147,6 +147,7 @@ mod tests {
                 start_month: month.clone(),
                 end_month: None,
                 day: 28,
+                frequency: recurring::Frequency::Monthly,
                 amount_agorot: -50_000,
                 category_id: None,
                 payment_method_id: None,

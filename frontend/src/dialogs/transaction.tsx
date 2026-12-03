@@ -7,6 +7,6 @@ import { type Prefill, TransactionForm } from "./TransactionForm";
  * the series from that occurrence's month on; earlier months are left as they were.
  * `prefill` starts a new transaction from an emailed suggestion; saving it marks the suggestion accepted.
  */
-export function openTransactionDialog(existing?: Transaction, startAsIncome = false, prefill?: Prefill) {
-  openReactDialog((close) => <TransactionForm existing={existing} startAsIncome={startAsIncome} prefill={prefill} close={close} />, "fullpage");
+export function openTransactionDialog(existing?: Transaction, startAsIncome = false, prefill?: Prefill, startRepeating = false) {
+  openReactDialog((close) => <TransactionForm existing={existing} startAsIncome={startAsIncome} prefill={prefill} startRepeating={startRepeating} close={close} />, "fullpage");
 }

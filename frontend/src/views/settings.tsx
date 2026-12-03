@@ -9,6 +9,7 @@ import { openEmailInbox } from "./emailInbox";
 import { openLog } from "./log";
 import { openAiCost } from "./aiCost";
 import { openPeople } from "./people";
+import { activeSubscriptionCount } from "./subscriptions";
 import { SettingsRow as Row } from "../components/SettingsRow";
 
 export function settingsView(): ReactElement {
@@ -26,10 +27,12 @@ function sumitValue(): string {
 }
 
 function Settings() {
+  const subCount = activeSubscriptionCount();
   return (
     <div>
       <h1>הגדרות</h1>
       <div className="sgroup">
+        <Row icon="↻" color={["#6366f1", "#4338ca"]} label="מנויים ותשלומים חוזרים" value={subCount ? String(subCount) : ""} onClick={() => go("subscriptions")} />
         <Row icon="▦" color={["#ffb340", "#ff8a00"]} label="קטגוריות" value={String(state.cats.length)} onClick={() => go("categories")} />
         <Row icon="₪" color={["#5fe27f", "#22b84a"]} label="מטבעות" value={enabledCurrencies().join(" · ")} onClick={() => go("currencies")} />
       </div>
