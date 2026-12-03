@@ -1,7 +1,7 @@
 // Network first, falling back to cache, so the app shell (including hashed assets)
 // still opens offline once it has been loaded. API calls are never cached. A server error from the
 // proxy (502/503/504, Cloudflare 52x) counts as "no server": the cached copy is used instead of the error page.
-const CACHE = "budget-shell-v9";
+const CACHE = "budget-shell-v10";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/manifest.webmanifest", "/icon-v2.svg", "/icon-192-v2.png"])));
@@ -20,9 +20,17 @@ self.addEventListener("activate", (e) => {
 // Stale-while-revalidate: the cached copy is served at once and refreshed in the background, so launching never waits
 // for the network. A new version is downloaded behind the scenes and takes effect on the next launch.
 // Hashed assets never change, so they are simply served from the cache once stored.
+// Auth proxy paths (/cdn-cgi/*) and explicit ?reauth navigations bypass the cache so Cloudflare Access can re-authenticate.
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
+  if (
+    e.request.method !== "GET" ||
+    url.origin !== location.origin ||
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/cdn-cgi/") ||
+    url.searchParams.has("reauth")
+  )
+    return;
   const hashed = url.pathname.startsWith("/assets/");
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
@@ -31,8 +39,16 @@ self.addEventListener("fetch", (e) => {
       if (cached && hashed) return cached;
       const network = fetch(e.request)
         .then((res) => {
+          if (e.request.mode === "navigate" && (res.type === "opaqueredirect" || res.status === 401)) {
+            e.waitUntil(
+              self.clients.matchAll().then((cs) => {
+                for (const c of cs) c.postMessage({ type: "auth-required" });
+              }),
+            );
+            return res;
+          }
           if (res.status >= 500) throw new TypeError("server unavailable");
-          if (res.ok) {
+          if (res.ok && !res.redirected) {
             const copy = res.clone();
             // The new page's hashed files are stored with it, so the stored page and its files always match (also offline).
             const files = e.request.mode === "navigate" ? res.clone().text().then((html) => Promise.all([...new Set(html.match(/\/assets\/[^"'\s]+/g) ?? [])].map((u) => cache.match(u).then((hit) => hit || cache.add(u))))) : Promise.resolve();

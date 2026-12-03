@@ -19,6 +19,7 @@ import { categoriesView } from "./views/categories";
 import { dataTransferView, settingsView } from "./views/settings";
 import { subscriptionsView } from "./views/subscriptions";
 import { sumitView } from "./views/sumit";
+import { reauthenticate } from "./api";
 import { ensureHistory, neededFrom } from "./sync";
 import { openTransactionDialog } from "./dialogs/transaction";
 
@@ -153,13 +154,26 @@ const screens: Record<View, () => ReactElement> = {
 
 function App() {
   const banner = state.offline ? "אין חיבור או שהשרת אינו זמין: מוצגים הנתונים האחרונים. תנועות חדשות יישמרו וישלחו כשהשרת יחזור." : null;
-  // Offline, only the last three months are on the device: say so instead of showing an empty period.
-  const gap = state.offline && state.loadedFrom !== undefined && neededFrom() < state.loadedFrom ? "חודשים ישנים זמינים רק עם חיבור לשרת. כאן מוצגים רק 3 החודשים האחרונים." : null;
+  // Offline or expired session, only the last three months are on the device: say so instead of showing an empty period.
+  const gap =
+    (state.offline || state.authRequired) && state.loadedFrom !== undefined && neededFrom() < state.loadedFrom
+      ? state.authRequired
+        ? "חודשים ישנים זמינים לאחר התחברות מחדש. כאן מוצגים רק 3 החודשים האחרונים."
+        : "חודשים ישנים זמינים רק עם חיבור לשרת. כאן מוצגים רק 3 החודשים האחרונים."
+      : null;
   return (
     <>
       <div className="shell">
         <Nav />
         <main data-view={state.view}>
+          {state.authRequired && (
+            <div className="banner auth" role="status">
+              <span>פג תוקף ההתחברות: מוצגים הנתונים האחרונים. תנועות חדשות יישמרו וישלחו לאחר התחברות מחדש.</span>
+              <button type="button" className="banner-action" onClick={reauthenticate}>
+                התחברות מחדש
+              </button>
+            </div>
+          )}
           {banner && <div className="banner" role="status">{banner}</div>}
           {gap && <div className="banner" role="status">{gap}</div>}
           <Fragment key={screenKey()}>{screens[state.view]()}</Fragment>
@@ -183,8 +197,21 @@ const app = createRoot(root);
 let renderedView: View | undefined;
 
 /** Show a plain message instead of the app (while loading, or when loading failed). */
-export function showStatus(text: string, error = false) {
-  flushSync(() => app.render(<main><div className={error ? "empty error" : "empty"}>{text}</div></main>));
+export function showStatus(text: string, error = false, action?: { label: string; onClick: () => void }) {
+  flushSync(() =>
+    app.render(
+      <main>
+        <div className={error ? "empty error" : "empty"}>
+          <div>{text}</div>
+          {action && (
+            <button type="button" className="banner-action" onClick={action.onClick}>
+              {action.label}
+            </button>
+          )}
+        </div>
+      </main>,
+    ),
+  );
 }
 
 export function render() {

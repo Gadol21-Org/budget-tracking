@@ -67,6 +67,8 @@ export const state = {
   sumitData: undefined as SumitOverview | undefined,
   /** The server could not be reached: the last saved data is shown, and new lines wait in the queue. */
   offline: false,
+  /** The auth proxy's session (e.g. Cloudflare Access) expired: the last saved data is shown until the user signs in again. */
+  authRequired: false,
 };
 
 /** Browser history: every screen is a history entry, so the phone's back button/gesture goes to the previous screen (and closes a dialog first) instead of leaving the app. */

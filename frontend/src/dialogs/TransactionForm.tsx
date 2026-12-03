@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, currencyInfo, currencySymbol, decimals, formatRate, parseMinor, type Currency, type Transaction } from "../api";
+import { api, AuthRequiredError, currencyInfo, currencySymbol, decimals, formatRate, parseMinor, type Currency, type Transaction } from "../api";
 import { productName, productRequired, categoryProduct } from "../business";
 import { ProductChips } from "../components/ProductChips";
 import { type CategoryChoice, CategoryPicker } from "../components/CategoryPicker";
@@ -314,7 +314,15 @@ export function TransactionForm({ existing, startAsIncome, prefill, startRepeati
       close();
       await load();
     } catch (e2) {
-      setErr(isNetworkError(e2) ? "אין חיבור לשרת: בלי חיבור אפשר רק להוסיף תנועה חדשה (לא חוזרת)" : e2 instanceof Error ? e2.message : String(e2));
+      setErr(
+        e2 instanceof AuthRequiredError
+          ? "פג תוקף ההתחברות: יש להתחבר מחדש כדי לערוך או להוסיף תנועה חוזרת"
+          : isNetworkError(e2)
+            ? "אין חיבור לשרת: בלי חיבור אפשר רק להוסיף תנועה חדשה (לא חוזרת)"
+            : e2 instanceof Error
+              ? e2.message
+              : String(e2),
+      );
       setBusy(false);
     }
   };
