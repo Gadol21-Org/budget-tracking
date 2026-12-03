@@ -1,11 +1,47 @@
 // Network first, falling back to cache, so the app shell (including hashed assets)
 // still opens offline once it has been loaded. API calls are never cached. A server error from the
 // proxy (502/503/504, Cloudflare 52x) counts as "no server": the cached copy is used instead of the error page.
-const CACHE = "budget-shell-v10";
+const CACHE = "budget-shell-v11";
+
+const assetUrls = (html) => [...new Set(html.match(/\/assets\/[^"'\s]+/g) ?? [])];
+const isHtml = (res) => (res.headers?.get("content-type") ?? "").includes("text/html");
+
+async function cacheAsset(cache, url) {
+  if (await cache.match(url)) return;
+  const res = await fetch(url);
+  if (!res.ok || res.redirected || isHtml(res)) throw new TypeError(`Cannot cache ${url}`);
+  await cache.put(url, res);
+}
+
+// Cache the HTML shell only after all of its hashed assets are cached, so '/' never points at missing files.
+async function cacheShell(cache, res) {
+  const copy = res.clone();
+  const html = await res.clone().text();
+  await Promise.all(assetUrls(html).map((u) => cacheAsset(cache, u)));
+  await cache.put("/", copy);
+}
+
+async function hasAllAssets(cache, res) {
+  const urls = assetUrls(await res.clone().text());
+  if (!urls.length) return true;
+  const hits = await Promise.all(urls.map((u) => cache.match(u)));
+  return hits.every(Boolean);
+}
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/manifest.webmanifest", "/icon-v2.svg", "/icon-192-v2.png"])));
-  self.skipWaiting();
+  e.waitUntil(
+    caches
+      .open(CACHE)
+      .then(async (cache) => {
+        const res = await fetch("/");
+        if (!res.ok || res.redirected) throw new TypeError("Cannot cache app shell");
+        await Promise.all([
+          cacheShell(cache, res),
+          cache.addAll(["/manifest.webmanifest", "/icon-v2.svg", "/icon-192-v2.png"]),
+        ]);
+      })
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener("activate", (e) => {
@@ -31,15 +67,19 @@ self.addEventListener("fetch", (e) => {
     url.searchParams.has("reauth")
   )
     return;
+  const isNav = e.request.mode === "navigate";
   const hashed = url.pathname.startsWith("/assets/");
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
-      const key = e.request.mode === "navigate" ? "/" : e.request;
+      const key = isNav ? "/" : e.request;
       const cached = await cache.match(key);
       if (cached && hashed) return cached;
+      // Only serve a cached HTML shell stale-while-revalidate when all of its hashed assets are also cached;
+      // otherwise let the navigation hit the network (e.g. so Cloudflare Access can redirect straight to login).
+      const usableCached = cached && (!isNav || (await hasAllAssets(cache, cached))) ? cached : undefined;
       const network = fetch(e.request)
         .then((res) => {
-          if (e.request.mode === "navigate" && (res.type === "opaqueredirect" || res.status === 401)) {
+          if (isNav && (res.type === "opaqueredirect" || res.status === 401)) {
             e.waitUntil(
               self.clients.matchAll().then((cs) => {
                 for (const c of cs) c.postMessage({ type: "auth-required" });
@@ -49,23 +89,24 @@ self.addEventListener("fetch", (e) => {
           }
           if (res.status >= 500) throw new TypeError("server unavailable");
           if (res.ok && !res.redirected) {
-            const copy = res.clone();
-            // The new page's hashed files are stored with it, so the stored page and its files always match (also offline).
-            const files = e.request.mode === "navigate" ? res.clone().text().then((html) => Promise.all([...new Set(html.match(/\/assets\/[^"'\s]+/g) ?? [])].map((u) => cache.match(u).then((hit) => hit || cache.add(u))))) : Promise.resolve();
-            // Store the page, then tell the open page so it can see whether it is a newer version than the one running.
-            const stored = Promise.all([files, cache.put(key, copy)]).then(async () => {
-              if (e.request.mode === "navigate") for (const c of await self.clients.matchAll()) c.postMessage({ type: "shell-updated" });
-            });
-            e.waitUntil(stored.catch(() => {}));
+            if (isNav) {
+              // Store the page only after its hashed files are cached, then tell open pages a newer shell is ready.
+              const stored = cacheShell(cache, res).then(async () => {
+                for (const c of await self.clients.matchAll()) c.postMessage({ type: "shell-updated" });
+              });
+              e.waitUntil(stored.catch(() => {}));
+            } else if (!hashed || !isHtml(res)) {
+              e.waitUntil(cache.put(key, res.clone()).catch(() => {}));
+            }
           }
           return res;
         })
         .catch(() => undefined);
-      if (cached) {
+      if (usableCached) {
         e.waitUntil(network);
-        return cached;
+        return usableCached;
       }
-      return (await network) ?? (await cache.match("/")) ?? Response.error();
+      return (await network) ?? (isNav ? cached ?? (await cache.match("/")) : undefined) ?? Response.error();
     }),
   );
 });
