@@ -279,7 +279,7 @@ function signedBars(labels: string[], values: number[], peak: number): string {
   const max = Math.max(1, ...values.map(Math.abs));
   const half = H / 2;
   const zero = top + half;
-  let out = `<svg viewBox="0 0 ${W} ${H + top + bottom}" width="100%" role="img" style="direction:ltr"><line x1="${padX}" x2="${W - padX}" y1="${zero}" y2="${zero}" stroke="var(--line)"/>`;
+  let out = `<svg viewBox="0 0 ${W} ${H + top + bottom}" width="100%" role="img" style="direction:ltr;letter-spacing:normal"><line x1="${padX}" x2="${W - padX}" y1="${zero}" y2="${zero}" stroke="var(--line)"/>`;
   values.forEach((v, i) => {
     const x0 = padX + (labels.length - 1 - i) * slot;
     const h = (Math.abs(v) / max) * (half - 10);
@@ -287,7 +287,7 @@ function signedBars(labels: string[], values: number[], peak: number): string {
     const color = v < 0 ? "var(--expense)" : "var(--income)";
     out += `<rect x="${x0 + slot * 0.14}" y="${y}" width="${slot * 0.72}" height="${h}" rx="3" fill="${color}" opacity="${i === peak ? 1 : 0.55}"><title>${labels[i]}: ${formatShekelsWhole(v)}</title></rect>`;
     out += `<text x="${x0 + slot / 2}" y="${v >= 0 ? y - 3 : y + h + 9}" font-size="8" font-weight="700" text-anchor="middle" fill="${color}">${Math.round(v / 100).toLocaleString("he-IL")}</text>`;
-    out += `<text x="${x0 + slot / 2}" y="${H + top + 13}" font-size="9" text-anchor="middle" fill="var(--muted)">${labels[i]}</text>`;
+    out += `<text x="${x0 + slot / 2}" y="${H + top + 13}" font-size="9" text-anchor="middle" direction="rtl" style="unicode-bidi:plaintext" fill="var(--muted)">${labels[i]}</text>`;
   });
   return out + "</svg>";
 }

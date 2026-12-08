@@ -24,7 +24,8 @@ export function barChart(o: BarOpts): string {
   const totals = o.labels.map((_, i) => (mode === "grouped" ? Math.max(...o.series.map((s) => s[i])) : o.series.reduce((a, s) => a + s[i], 0)));
   const max = Math.max(1, ...totals, o.avg ?? 0) * 1.05;
   const y = (v: number) => (v / max) * H;
-  let out = `<svg viewBox="0 0 ${W} ${H + top + 18}" width="100%" role="img" style="direction:ltr">`;
+  // Safari/WebKit skips BiDi reordering in SVG <text> when letter-spacing is non-zero (WebKit bug 275313), so reset body tracking here.
+  let out = `<svg viewBox="0 0 ${W} ${H + top + 18}" width="100%" role="img" style="direction:ltr;letter-spacing:normal">`;
   o.labels.forEach((label, i) => {
     const x0 = padX + (n - 1 - i) * slot;
     const hot = o.highlight.size === 0 || o.highlight.has(i);
@@ -59,7 +60,7 @@ export function barChart(o: BarOpts): string {
       });
     }
     out += figs; // drawn over the bars so a figure is never hidden behind its neighbour
-    out += `<text x="${x0 + slot / 2}" y="${top + H + 14}" font-size="9" text-anchor="middle" fill="${o.highlight.has(i) && o.highlight.size < n ? "var(--brand)" : "var(--muted)"}" font-weight="${o.highlight.has(i) && o.highlight.size < n ? 700 : 400}">${esc(label)}</text>`;
+    out += `<text x="${x0 + slot / 2}" y="${top + H + 14}" font-size="9" text-anchor="middle" direction="rtl" style="unicode-bidi:plaintext" fill="${o.highlight.has(i) && o.highlight.size < n ? "var(--brand)" : "var(--muted)"}" font-weight="${o.highlight.has(i) && o.highlight.size < n ? 700 : 400}">${esc(label)}</text>`;
     out += `<rect data-i="${i}" x="${x0}" y="0" width="${slot}" height="${H + top + 18}" fill="transparent" style="cursor:pointer"><title>${esc(o.tips[i])}</title></rect>`;
   });
   if (o.avg) out += `<line x1="${padX}" x2="${W - padX}" y1="${top + H - y(o.avg)}" y2="${top + H - y(o.avg)}" stroke="#d97706" stroke-dasharray="4 3" stroke-width="1.5"/>`;
@@ -77,7 +78,7 @@ export function lineChart(values: number[], labels: string[], color: string, gho
   const poly = (vs: number[]) => vs.map((v, i) => `${x(i)},${y(v)}`).join(" ");
   const last = values.length - 1;
   return (
-    `<svg viewBox="0 0 ${W} ${H + top + 18}" width="100%" role="img" style="direction:ltr">` +
+    `<svg viewBox="0 0 ${W} ${H + top + 18}" width="100%" role="img" style="direction:ltr;letter-spacing:normal">` +
     `<line x1="${padX}" x2="${W - padX}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)" stroke-width="1"/>` +
     (ghost ? `<polyline fill="none" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="4 3" stroke-linejoin="round" points="${poly(ghost)}"/>` : "") +
     `<polyline fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" points="${poly(values)}"/>` +
@@ -87,7 +88,7 @@ export function lineChart(values: number[], labels: string[], color: string, gho
       : `<line x1="${x(sel)}" x2="${x(sel)}" y1="${top}" y2="${top + H}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 2"/>` +
         (ghost?.[sel] != null ? `<circle cx="${x(sel)}" cy="${y(ghost[sel])}" r="3.5" fill="var(--muted)"/>` : "") +
         (values[sel] != null ? `<circle cx="${x(sel)}" cy="${y(values[sel])}" r="4.5" fill="${color}"/>` : "")) +
-    labels.map((l, i) => (i % labelEvery === 0 || i === labels.length - 1 ? `<text x="${x(i)}" y="${top + H + 14}" font-size="9" text-anchor="middle" fill="${i === sel ? "currentColor" : "var(--muted)"}" font-weight="${i === sel ? 700 : 400}">${esc(l)}</text>` : "")).join("") +
+    labels.map((l, i) => (i % labelEvery === 0 || i === labels.length - 1 ? `<text x="${x(i)}" y="${top + H + 14}" font-size="9" text-anchor="middle" direction="rtl" style="unicode-bidi:plaintext" fill="${i === sel ? "currentColor" : "var(--muted)"}" font-weight="${i === sel ? 700 : 400}">${esc(l)}</text>` : "")).join("") +
     (sel == null ? "" : Array.from({ length: n }, (_, i) => `<rect data-i="${i}" x="${x(i) - (W - 2 * padX) / Math.max(1, n - 1) / 2}" y="0" width="${(W - 2 * padX) / Math.max(1, n - 1)}" height="${H + top + 18}" fill="transparent" style="cursor:pointer"/>`).join("")) +
     "</svg>"
   );
@@ -136,6 +137,6 @@ export function donut(parts: { value: number; color: string }[], caption: { titl
     a0 = a1;
   });
   const title = caption.title.length > 22 ? `${caption.title.slice(0, 21)}…` : caption.title;
-  return `<svg viewBox="0 0 140 172" width="132" role="img">${paths}${labels}${bubble}<text x="70" y="153" text-anchor="middle" font-size="8.5" fill="var(--muted)" direction="rtl" style="unicode-bidi:plaintext">${esc(title)}</text><text x="70" y="166" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">${esc(caption.total)}</text></svg>`;
+  return `<svg viewBox="0 0 140 172" width="132" role="img" style="letter-spacing:normal">${paths}${labels}${bubble}<text x="70" y="153" text-anchor="middle" font-size="8.5" fill="var(--muted)" direction="rtl" style="unicode-bidi:plaintext">${esc(title)}</text><text x="70" y="166" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">${esc(caption.total)}</text></svg>`;
 }
 

@@ -284,7 +284,9 @@ body { overscroll-behavior-y: contain; touch-action: pan-x pan-y; }
 .insight { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .insight:last-child { border-bottom: 0; }
 .insight .ico { font-size: 1.2rem; }
-.chart svg { display: block; }
+/* Safari/WebKit reverses RTL text in SVG <text> whenever letter-spacing is non-zero (WebKit bug 275313); reset the body tracking inherited from ios.css. */
+.chart svg { display: block; letter-spacing: normal; }
+svg text { letter-spacing: normal; }
 .legend { display: flex; gap: 12px; font-size: .78rem; color: var(--muted); margin-top: 6px; flex-wrap: wrap; }
 .legend i, .donutlegend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 5px; }
 .donutcard { display: flex; align-items: center; gap: 14px; }
