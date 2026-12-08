@@ -1,6 +1,7 @@
 import { type InsightsNav } from "./insights/model";
 import { type BusinessView } from "./business";
 import { type Screen, type View, state } from "./state";
+import { emptyTxFilter } from "./txFilter";
 import { render } from "./render";
 import { load } from "./sync";
 
@@ -81,6 +82,8 @@ export function navigateBusiness(patch: Partial<BusinessView>, mode: "push" | "r
 }
 
 export function showCategory(id: number | null) {
+  state.txFilter = emptyTxFilter();
+  state.txFilterOpen = false;
   go("list", { id });
 }
 

@@ -401,9 +401,6 @@ form.add .datefield input.datenative { position: absolute; inset: 0; width: 100%
 .qchip { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-size: .9rem; }
 .qchip[aria-pressed="true"] { background: var(--biz); border-color: var(--biz); color: #fff; font-weight: 700; }
 .productpick { display: flex; flex-direction: column; gap: 6px; }
-.seg3b { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-bottom: 10px; }
-.seg3b button { padding: 8px; border: 0; background: var(--bg); cursor: pointer; font-size: .9rem; }
-.seg3b button[aria-pressed="true"] { background: var(--brand); color: var(--brand-contrast); font-weight: 700; }
 .selbar { position: sticky; bottom: calc(var(--nav-h) + 8px + var(--nav-inset)); display: flex; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--biz); border-radius: var(--radius); padding: 10px 12px; margin-top: 12px; z-index: 5; }
 .selbox { width: 22px; height: 22px; accent-color: var(--biz); flex: none; }
 .small { font-size: .82rem; }
@@ -524,3 +521,47 @@ a.btn { text-decoration: none; display: inline-block; text-align: center; }
 .sub-price { white-space: nowrap; }
 .sub-unit { font-size: .75rem; margin-inline-start: 2px; }
 .sub-equiv { font-size: .75rem; margin-top: 2px; white-space: nowrap; }
+
+/* Transactions search & filter bar */
+.txf-wrap { margin-bottom: 10px; }
+.txf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.txf-toggle {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 14px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  font-size: .9rem; font-weight: 600; cursor: pointer;
+}
+.txf-toggle.active { border-color: var(--brand); color: var(--brand); }
+.txf-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--brand); color: var(--brand-contrast); font-size: .75rem; font-weight: 700;
+}
+.txf-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 6px 11px; border-radius: 999px;
+  border: 1px solid var(--brand); background: color-mix(in srgb, var(--brand) 12%, transparent);
+  color: var(--brand); font-size: .85rem; font-weight: 600; cursor: pointer;
+}
+.txf-clear { font-size: .85rem; padding: 4px 6px; }
+.txf-panel { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; padding: 14px; }
+.txf-section { display: flex; flex-direction: column; gap: 8px; }
+.txf-section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.txf-label { font-size: .82rem; font-weight: 600; color: var(--muted); }
+.txf-seg { margin-bottom: 0; }
+.txf-seg button { padding: 7px 10px; font-size: .88rem; }
+.txf-mode { flex: 0 0 auto; min-width: 140px; }
+.txf-input {
+  width: 100%; box-sizing: border-box;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--bg); color: var(--text); font-size: 1rem;
+}
+.txf-input:focus { outline: 2px solid var(--brand); border-color: transparent; }
+.txf-range { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.txf-field { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; color: var(--muted); }
+.txf-err { font-size: .82rem; }
+.txf-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.txf-actions .btn { padding: 8px 16px; font-size: .92rem; }
+.txf-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; margin-bottom: 10px; }
+.txf-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.txf-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }

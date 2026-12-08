@@ -20,8 +20,13 @@ export const catName = (id: number | null) => categoryName(state.cats, id);
 /** "parent › child" for sub-categories. */
 export const catPath = (id: number | null) => categoryPath(state.cats, id);
 
-export const dayTitle = (d: string) =>
-  new Date(`${d}T00:00:00`).toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long" });
+export const dayTitle = (d: string, withYear = false) =>
+  new Date(`${d}T00:00:00`).toLocaleDateString("he-IL", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    ...(withYear ? { year: "numeric" } : {}),
+  });
 
 /** After saving, keep the period the user is viewing; switch to the item's month only if it would otherwise be out of view. */
 export function showPeriodFor(date: string) {

@@ -267,3 +267,123 @@ describe("the transactions list divider", () => {
     vi.useRealTimers();
   });
 });
+
+describe("transactions search and filter", () => {
+  const mk = (id: number, date: string, amount_agorot: number, note: string) => ({
+    id,
+    date,
+    amount_agorot,
+    category_id: null,
+    payment_method_id: null,
+    note,
+    sync_state: "synced",
+  });
+
+  it("filters live by exact price and range, keeps input focused while typing, collapses to removable chips, and expands to all time", async () => {
+    const { emptyTxFilter } = await import("../txFilter");
+    const { showCategory } = await import("../nav");
+    Element.prototype.scrollIntoView = () => {};
+    state.txs = [
+      mk(1, "2026-11-05", -4990, "Coffee pack"),
+      mk(2, "2026-11-06", -12000, "Dinner"),
+      mk(3, "2026-11-07", 4990, "Refund"),
+      mk(4, "2025-03-10", -4990, "Old coffee pack"),
+    ];
+    state.period = { kind: "month", month: "2026-11" };
+    state.filter = undefined;
+    state.txFilter = emptyTxFilter();
+    state.txFilterOpen = false;
+    state.products = { products: [{ id: 1, name: "P1", is_general: false }], tx: new Map(), cat: new Map(), required: new Set() };
+    state.view = "list";
+    app.render();
+
+    // Old product segmented bar is gone.
+    expect(screen.queryByRole("button", { name: "רק מוצר" })).toBeNull();
+    expect(screen.getByText("Coffee pack")).toBeTruthy();
+    expect(screen.getByText("Dinner")).toBeTruthy();
+
+    // Open filter panel and type an exact price live.
+    fireEvent.click(screen.getByRole("button", { name: /חיפוש וסינון/ }));
+    const exactInput = screen.getByLabelText("סכום מדויק בשקלים") as HTMLInputElement;
+    exactInput.focus();
+    fireEvent.change(exactInput, { target: { value: "49.9" } });
+    // Focus stays on the same input node across live renders.
+    expect(document.activeElement).toBe(screen.getByLabelText("סכום מדויק בשקלים"));
+    expect(screen.getByText("Coffee pack")).toBeTruthy();
+    expect(screen.getByText("Refund")).toBeTruthy();
+    expect(screen.queryByText("Dinner")).toBeNull();
+    expect(screen.queryByText("Old coffee pack")).toBeNull();
+
+    // Switch to all-time: hides MonthBar, shows older year match and year in day header.
+    fireEvent.click(screen.getByRole("button", { name: "כל הזמן" }));
+    expect(screen.queryByTitle("בחירת תקופה")).toBeNull();
+    expect(screen.getByText("Old coffee pack")).toBeTruthy();
+    expect(screen.getByText(/2025/)).toBeTruthy();
+
+    // Submit collapses the panel into removable active chips.
+    fireEvent.click(screen.getByRole("button", { name: "הצג תוצאות" }));
+    expect(screen.queryByLabelText("סכום מדויק בשקלים")).toBeNull();
+    expect(screen.getByRole("button", { name: "הסר סינון כל הזמן" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "הסר סינון סכום: ₪49.90" })).toBeTruthy();
+
+    // Switching tabs keeps active filters.
+    state.view = "settings";
+    app.render();
+    state.view = "list";
+    app.render();
+    expect(screen.getByRole("button", { name: "הסר סינון סכום: ₪49.90" })).toBeTruthy();
+
+    // Removing the all-time chip restores the period bar.
+    fireEvent.click(screen.getByRole("button", { name: "הסר סינון כל הזמן" }));
+    expect(screen.getByTitle("בחירת תקופה")).toBeTruthy();
+    expect(screen.queryByText("Old coffee pack")).toBeNull();
+
+    // Drilling into a category from Summary resets active search filters.
+    showCategory(null);
+    expect(screen.queryByRole("button", { name: /הסר סינון/ })).toBeNull();
+    expect(screen.getByText("Dinner")).toBeTruthy();
+  });
+
+  it("offers one-tap all-time search in the empty state when period-scoped search has no matches", async () => {
+    const { emptyTxFilter } = await import("../txFilter");
+    Element.prototype.scrollIntoView = () => {};
+    state.txs = [mk(4, "2025-03-10", -7700, "Last year match")];
+    state.period = { kind: "month", month: "2026-11" };
+    state.filter = undefined;
+    state.txFilter = { ...emptyTxFilter(), amount: { mode: "exact", exact: "77" } };
+    state.txFilterOpen = false;
+    state.view = "list";
+    app.render();
+
+    expect(screen.getByText("אין תנועות תואמות לסינון")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "חפש בכל הזמן" }));
+    expect(screen.getByText("Last year match")).toBeTruthy();
+  });
+
+  it("supports switching to price range mode and displays validation for inverted bounds", async () => {
+    const { emptyTxFilter } = await import("../txFilter");
+    Element.prototype.scrollIntoView = () => {};
+    state.txs = [
+      mk(1, "2026-11-05", -3000, "Small"),
+      mk(2, "2026-11-06", -8000, "Medium"),
+      mk(3, "2026-11-07", -20000, "Large"),
+    ];
+    state.period = { kind: "month", month: "2026-11" };
+    state.filter = undefined;
+    state.txFilter = emptyTxFilter();
+    state.txFilterOpen = true;
+    state.view = "list";
+    app.render();
+
+    fireEvent.click(screen.getByRole("button", { name: "טווח" }));
+    fireEvent.change(screen.getByLabelText("סכום מינימלי בשקלים"), { target: { value: "50" } });
+    fireEvent.change(screen.getByLabelText("סכום מקסימלי בשקלים"), { target: { value: "100" } });
+    expect(screen.queryByText("Small")).toBeNull();
+    expect(screen.getByText("Medium")).toBeTruthy();
+    expect(screen.queryByText("Large")).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("סכום מקסימלי בשקלים"), { target: { value: "20" } });
+    expect(screen.getByRole("alert").textContent).toContain("גדול מהמקסימלי");
+    expect(screen.queryByText("Medium")).toBeNull();
+  });
+});

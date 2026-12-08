@@ -4,14 +4,16 @@ import { productName, productOf } from "../business";
 import { splitSumitNote } from "../sumitNote";
 import { Icon } from "../components/Icon";
 import { Money } from "../components/Money";
+import { TransactionFilterBar } from "../components/TransactionFilterBar";
 import { openTransactionDialog } from "../dialogs/transaction";
 import { goBack } from "../nav";
 import { dequeue } from "../offline";
 import { render } from "../render";
-import { catName, catPath, dayTitle, fxOf, inFilter, inPeriod } from "../selectors";
+import { catName, catPath, dayTitle, fxOf, inFilter } from "../selectors";
 import { state } from "../state";
 import { isIncomeTx } from "../categories";
 import { IN_FLIGHT, load } from "../sync";
+import { emptyTxFilter, filterTransactions, hasActiveFilters } from "../txFilter";
 import { fmtDate } from "../ui";
 import { ConnectedMonthBar } from "./month";
 
@@ -103,12 +105,6 @@ export function TransactionRow({ t }: { t: Transaction }) {
   );
 }
 
-const PRODUCT_FILTERS = [
-  ["all", "הכול"],
-  ["product", "רק מוצר"],
-  ["none", "ללא מוצר"],
-] as const;
-
 /** Today's date (YYYY-MM-DD) in the app's timezone, not UTC. */
 export function todayInJerusalem(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
@@ -119,14 +115,15 @@ export function listView(): ReactElement {
 }
 
 function ListScreen() {
-  const txs = inPeriod()
-    .filter(inFilter)
-    .filter((t) => state.productFilter === "all" || (productOf(state.products, state.cats, t) != null) === (state.productFilter === "product"));
+  const allTime = state.txFilter.scope === "all";
+  const filtering = hasActiveFilters(state.txFilter);
+  const txs = filterTransactions(state.txs.filter(inFilter), state.txFilter, { period: state.period, fxOf });
   const days = [...new Set(txs.map((t) => t.date))].sort().reverse();
   // The first day (newest first) that is today or earlier: the list opens here, with days after today (upcoming) above it.
   const today = todayInJerusalem();
   const nowDay = days.find((d) => d <= today);
   const total = txs.reduce((s, t) => s + t.amount_agorot, 0);
+  const countText = txs.length === 1 ? "תנועה אחת" : `${txs.length} תנועות`;
   return (
     <div>
       {state.filter && (
@@ -136,26 +133,35 @@ function ListScreen() {
           </button>
           <div className="grow">
             <div className="name">{catName(state.filter.id)}</div>
-            <div className="muted">{`${txs.length} תנועות`}</div>
+            <div className="muted">{countText}</div>
           </div>
           <Money agorot={total} cls={total < 0 ? "expense" : "income"} />
         </div>
       )}
-      <ConnectedMonthBar />
-      {state.products.products.length > 0 && (
-        <div className="seg3b">
-          {PRODUCT_FILTERS.map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={state.productFilter === k} onClick={() => ((state.productFilter = k), render())}>
-              {label}
-            </button>
-          ))}
+      {!allTime && <ConnectedMonthBar />}
+      <TransactionFilterBar
+        filter={state.txFilter}
+        open={state.txFilterOpen}
+        onOpenChange={(open) => {
+          state.txFilterOpen = open;
+          render();
+        }}
+        onChange={(next) => {
+          state.txFilter = next;
+          render();
+        }}
+      />
+      {!state.filter && filtering && (
+        <div className="card txf-summary">
+          <span className="muted">{countText}</span>
+          <Money agorot={total} cls={total < 0 ? "expense" : "income"} />
         </div>
       )}
       {days.length ? (
         days.map((d) => (
           <div key={d} id={d === nowDay ? "now-anchor" : undefined} className={d === nowDay ? "now-anchor" : undefined}>
             {d === nowDay && days[0] !== d ? <div className="upcoming-divider">▲ למעלה: תנועות עתידיות</div> : null}
-            <div className="daylabel">{dayTitle(d)}</div>
+            <div className="daylabel">{dayTitle(d, allTime)}</div>
             <div className="card rows">
               {txs
                 .filter((t) => t.date === d)
@@ -165,6 +171,34 @@ function ListScreen() {
             </div>
           </div>
         ))
+      ) : filtering ? (
+        <div className="empty txf-empty">
+          <div>אין תנועות תואמות לסינון</div>
+          <div className="txf-empty-actions">
+            {!allTime ? (
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => {
+                  state.txFilter = { ...state.txFilter, scope: "all" };
+                  render();
+                }}
+              >
+                חפש בכל הזמן
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                state.txFilter = emptyTxFilter();
+                render();
+              }}
+            >
+              נקה סינון
+            </button>
+          </div>
+        </div>
       ) : (
         <div className="empty">אין תנועות בתקופה זו</div>
       )}
