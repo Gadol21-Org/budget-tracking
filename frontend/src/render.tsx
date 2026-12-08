@@ -191,7 +191,7 @@ function App() {
  * category or tab); a data refresh keeps what was typed or picked on it (a search, a half-typed name, a message).
  */
 const screenKey = () =>
-  JSON.stringify([state.view, state.filter?.id, state.period, state.kind, state.catKind, state.subKind, state.productFilter, state.businessView, state.insights.dash, state.insights.cat, state.insights.sub, state.insights.side, state.insights.cmp]);
+  JSON.stringify([state.view, state.filter?.id, state.period, state.kind, state.catKind, state.subKind, state.businessView, state.insights.dash, state.insights.cat, state.insights.sub, state.insights.side, state.insights.cmp]);
 
 const app = createRoot(root);
 let renderedView: View | undefined;

@@ -71,10 +71,10 @@ h2 { font-size: .8125rem; font-weight: 400; text-transform: uppercase; letter-sp
 .fab { background: var(--ios-blue); color: #fff; width: 56px; height: 56px; box-shadow: 0 4px 16px rgba(0, 122, 255, .4); font-weight: 300; }
 
 /* Segmented control. */
-.seg, .seg3, .seg4, .seg3b { background: var(--ios-fill); border: 0; border-radius: 9px; padding: 2px; gap: 2px; margin-bottom: 10px; }
-.seg button, .seg3 button, .seg4 button, .seg3b button { background: transparent; color: var(--text); border-radius: 7px; font-size: .85rem; font-weight: 500; padding: 7px; }
-.seg button[aria-pressed="true"], .seg3 button[aria-pressed="true"], .seg4 button[aria-pressed="true"], .seg3b button[aria-pressed="true"] { background: var(--ios-card); color: var(--text); font-weight: 600; box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 3px 1px rgba(0,0,0,.04); }
-@media (prefers-color-scheme: dark) { .seg button[aria-pressed="true"], .seg3 button[aria-pressed="true"], .seg4 button[aria-pressed="true"], .seg3b button[aria-pressed="true"] { background: #636366; } }
+.seg, .seg3, .seg4 { background: var(--ios-fill); border: 0; border-radius: 9px; padding: 2px; gap: 2px; margin-bottom: 10px; }
+.seg button, .seg3 button, .seg4 button { background: transparent; color: var(--text); border-radius: 7px; font-size: .85rem; font-weight: 500; padding: 7px; }
+.seg button[aria-pressed="true"], .seg3 button[aria-pressed="true"], .seg4 button[aria-pressed="true"] { background: var(--ios-card); color: var(--text); font-weight: 600; box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 3px 1px rgba(0,0,0,.04); }
+@media (prefers-color-scheme: dark) { .seg button[aria-pressed="true"], .seg3 button[aria-pressed="true"], .seg4 button[aria-pressed="true"] { background: #636366; } }
 
 .chip, .cmpbtn, .qchip { border: 0; background: var(--ios-fill); border-radius: 999px; color: var(--text); font-size: .85rem; padding: 7px 14px; }
 .chip[aria-pressed="true"], .qchip[aria-pressed="true"] { background: var(--ios-blue); color: #fff; }
@@ -116,3 +116,8 @@ form.add label, form.add .field { font-size: .8rem; text-transform: uppercase; l
 .row .btn.iconbtn { background: transparent; }
 .row .btn.iconbtn[title="הסרה"], .row .btn.iconbtn[title="מחיקה"] { background: transparent; }
 .cursearch { background: var(--ios-fill); border: 0; border-radius: 10px; padding: 10px 12px; }
+.txf-toggle { border: 0; background: var(--ios-fill); }
+.txf-toggle.active { background: color-mix(in srgb, var(--ios-blue) 14%, transparent); color: var(--ios-blue); }
+.txf-chip { border: 0; background: color-mix(in srgb, var(--ios-blue) 14%, transparent); color: var(--ios-blue); }
+.txf-input { border: 0; background: var(--ios-fill); border-radius: 10px; }
+.txf-seg { margin-bottom: 0; }

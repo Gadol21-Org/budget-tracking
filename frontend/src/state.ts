@@ -1,6 +1,7 @@
 import { type InsightsNav, type InsightsState } from "./insights/model";
 import { monthOf, type Period } from "./period";
 import { emptyProducts, type ProductsData, type BusinessView } from "./business";
+import { emptyTxFilter, type TxFilter } from "./txFilter";
 import { type SumitOverview, type AiCost, type Category, type EmailRule, type EmailStatus, type EmailSuggestion, type Fx, type LogEntry, type LogUser, type RecurringSegment, type Transaction } from "./api";
 
 export type View = "month" | "list" | "insights" | "settings" | "log" | "categories" | "subscriptions" | "actions" | "businessOverview" | "products" | "currencies" | "people" | "dataTransfer" | "sumit" | "emailInbox" | "aiCost";
@@ -48,9 +49,9 @@ export const state = {
   products: emptyProducts() as ProductsData,
   /** The business dashboards: open tab and which product they show. */
   businessView: { tab: "overview", scope: "all" } as BusinessView,
-  /** The transaction list: all, only product lines or only the rest. */
-  productFilter: "all" as "all" | "product" | "none",
-  /** Choosing several lines to tag them as a product's. */
+  /** Active search/filter criteria on the transactions list, and whether the filter card is expanded. */
+  txFilter: emptyTxFilter() as TxFilter,
+  txFilterOpen: false,
   /** Transactions entered in USD or JPY, by transaction id (queued lines by -queue id): original amount and rate. */
   fx: new Map<number, Fx>(),
   /** Gmail connection and how many emailed suggestions wait for a decision (null until loaded or when the server has no Gmail). */

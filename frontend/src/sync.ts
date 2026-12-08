@@ -222,6 +222,8 @@ export function neededFrom(): string {
     const back = cmp.kind === "avg" ? cmp.n * unit : unit;
     from = `${addMonths(from.slice(0, 7), -(back + (state.insights.cat !== undefined ? 12 : 0)))}-01`;
     if (cmp.kind === "custom") from = [from, bounds(cmp.period).from].sort()[0];
+  } else if (state.view === "list" && state.txFilter.scope === "all") {
+    return "";
   }
   // A product's every line: from the very start (""; loaded once, then kept).
   return from;
